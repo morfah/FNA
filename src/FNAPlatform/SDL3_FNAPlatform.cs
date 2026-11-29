@@ -350,7 +350,7 @@ namespace Microsoft.Xna.Framework
 				string cachePath = SDL.SDL_GetHint(
 					"FNA3D_VULKAN_PIPELINE_CACHE_FILE_NAME"
 				);
-				if (ReferenceEquals(cachePath, null)) // Empty is a valid value
+				if (cachePath == null) // Empty is a valid value
 				{
 					if (	OSVersion.Equals("Windows") ||
 						OSVersion.Equals("macOS") ||
@@ -895,6 +895,7 @@ namespace Microsoft.Xna.Framework
 			bool[] textInputControlDown,
 			ref bool textInputSuppress
 		) {
+			uint windowID = SDL.SDL_GetWindowID(game.Window.Handle);
 			SDL.SDL_Event evt;
 			char* charsBuffer = stackalloc char[32]; // SDL_TEXTINPUTEVENT_TEXT_SIZE
 			while (SDL.SDL_PollEvent(out evt))
@@ -1006,6 +1007,10 @@ namespace Microsoft.Xna.Framework
 				// Various Window Events...
 				else if (evt.type >= (uint) SDL.SDL_EventType.SDL_EVENT_WINDOW_FIRST && evt.type <= (uint) SDL.SDL_EventType.SDL_EVENT_WINDOW_LAST)
 				{
+					if (evt.window.windowID != windowID)
+					{
+						continue;
+					}
 					// Window Focus
 					if (evt.type == (uint) SDL.SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED)
 					{
@@ -1112,6 +1117,10 @@ namespace Microsoft.Xna.Framework
 						{
 							manager.IsFullScreen = false;
 						}
+					}
+					else if (evt.type == (uint) SDL.SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+					{
+						game.IsActive = false;
 					}
 				}
 
@@ -1374,6 +1383,9 @@ namespace Microsoft.Xna.Framework
 
 		#region Mouse Methods
 
+		private static float relativeX = 0f;
+		private static float relativeY = 0f;
+
 		public static void GetMouseState(
 			IntPtr window,
 			out int x,
@@ -1389,6 +1401,13 @@ namespace Microsoft.Xna.Framework
 			if (GetRelativeMouseMode(window))
 			{
 				flags = SDL.SDL_GetRelativeMouseState(out fx, out fy);
+				// Add fractional x/y values from previous query, truncate, then preserve truncated fraction for next query
+				float newX = fx + relativeX;
+				fx = (int) newX;
+				relativeX = newX - fx;
+				float newY = fy + relativeY;
+				fy = (int) newY;
+				relativeY = newY - fy;
 			}
 			else if (SupportsGlobalMouse)
 			{
@@ -1441,6 +1460,7 @@ namespace Microsoft.Xna.Framework
 			SDL.SDL_SetWindowRelativeMouseMode(WrapWindow(window), enable);
 			if (enable)
 			{
+				relativeX = relativeY = 0f;
 			    // Flush this value, it's going to be jittery
 			    float filler;
 			    SDL.SDL_GetRelativeMouseState(out filler, out filler);
@@ -1583,7 +1603,7 @@ namespace Microsoft.Xna.Framework
 			}
 
 			// This is stolen from Mono's Path.cs
-			if (ReferenceEquals(storageRoot, null))
+			if (storageRoot == null)
 			{
 				return null;
 			}
